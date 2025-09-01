@@ -110,8 +110,18 @@ int main(void)
   while (1)
   {
     /* USER CODE END WHILE */
-    char msg[] = "Hello World\r\n";
+    char msg[] = "Hello World\r\n";   // \r\n = carriage return + newline (for proper formatting in serial terminal)
+
+    // Transmit the message over UART1               
     HAL_UART_Transmit(&huart1, (uint8_t*)msg, strlen(msg), HAL_MAX_DELAY);
+    // - &huart1: pointer to the UART1 handle
+    // - (uint8_t*)msg: cast the message to uint8_t pointer (expected by function)
+    // - strlen(msg): number of bytes to send
+    // - HAL_MAX_DELAY: block until transmission completes
+
+    // Note: Since this is in an infinite loop without a delay,
+    // "Hello World" will be printed continuously, very rapidly,
+    // which can flood the UART terminal.
 
 
     /* USER CODE BEGIN 3 */
@@ -275,7 +285,7 @@ static void MX_USART1_UART_Init(void)
   huart1.Instance = USART1;
   huart1.Init.BaudRate = 115200;
   huart1.Init.WordLength = UART_WORDLENGTH_8B;
-  
+
   huart1.Init.StopBits = UART_STOPBITS_1;
   huart1.Init.Parity = UART_PARITY_NONE;
   huart1.Init.Mode = UART_MODE_TX_RX;
