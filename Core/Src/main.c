@@ -19,7 +19,9 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include <stdarg.h>
-
+#include "stm32f3xx_hal.h"
+#include <stdio.h>
+#include <string.h>
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -62,7 +64,14 @@ static void MX_SPI1_Init(void);
 static void MX_USART2_UART_Init(void);
 static void MX_USB_PCD_Init(void);
 /* USER CODE BEGIN PFP */
-
+void myPrintf(const char *fmt, ...) {
+    char buffer[128];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(buffer, sizeof(buffer), fmt, args);
+    va_end(args);
+    HAL_UART_Transmit(&huart2, (uint8_t*)buffer, strlen(buffer), HAL_MAX_DELAY);
+}
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -74,12 +83,76 @@ static void MX_USB_PCD_Init(void);
   * @brief  The application entry point.
   * @retval int
   */
-//task3 ############################################################################################################
-//###################################################################################################################################
+//Task 0
+/*int main(void) {
+    HAL_Init();
+
+    // Initialize system clock and peripherals
+    SystemClock_Config();
+    MX_GPIO_Init();
+    MX_USART2_UART_Init();
+
+    char msg[] = "Hello, World!\r\n";
+
+    while (1) {
+        HAL_UART_Transmit(&huart2, (uint8_t*)msg, strlen(msg), HAL_MAX_DELAY);
+        HAL_Delay(1000);
+    }
+}*/
+
+
+/*Task 1*/
+
+
+
+/*int main(void) {
+    HAL_Init();
+    SystemClock_Config();
+    MX_GPIO_Init();
+    MX_USART2_UART_Init();
+
+    int x = 42;
+    float y = 3.14;
+
+    while (1) {
+        myPrintf("Value of x=%d, y=%.2f\r\n", x, y);
+        HAL_Delay(1000);
+    }
+}
+/*
+  * @brief System Clock Configuration
+  * @retval None
+  */
+ /*Task 2
+ 
+
+UART_HandleTypeDef huart2;
+
 void myPrintf(const char *fmt, ...);
 
-
 int main(void) {
+    HAL_Init();
+    SystemClock_Config();
+    MX_GPIO_Init();
+    MX_USART2_UART_Init();
+
+    int a = 2, b = 3;
+    int LHS = (a + b) * (a + b);
+    int RHS = a*a + b*b + 2*a*b;
+
+    if (LHS == RHS) {
+        myPrintf("LHS=%d, RHS=%d, Identity Verified: Yes\r\n", LHS, RHS);
+    } else {
+        myPrintf("LHS=%d, RHS=%d, Identity Verified: No\r\n", LHS, RHS);
+    }
+
+    while (1);
+}
+
+
+*/
+//task3###########################################################################################################
+/*int main(void) {
     HAL_Init();
     SystemClock_Config();
     MX_GPIO_Init();
@@ -106,19 +179,72 @@ int main(void) {
     myPrintf("Encrypted: %s\r\n", encrypted);
     myPrintf("Decrypted: %s\r\n", decrypted);
 
-    while (1);{
+    while (1);
+}
+//task4 ###########################################################################################################
+//###################################################################################################################################
+/*
+void myPrintf(const char *fmt, ...);
 
+int main(void) {
+    HAL_Init();
+    SystemClock_Config();
+    MX_GPIO_Init();
+    MX_USART2_UART_Init();
+
+    int A[2][2] = {{1,2},{3,4}};
+    int B[2][2] = {{5,6},{7,8}};
+    int C[2][2];
+    int i, j, k;
+
+    // Matrix Multiplication
+    for (i=0; i<2; i++) {
+        for (j=0; j<2; j++) {
+            C[i][j] = 0;
+            for (k=0; k<2; k++) {
+                C[i][j] += A[i][k] * B[k][j];
+            }
+        }
     }
+
+    myPrintf("Matrix A:\r\n%d %d\r\n%d %d\r\n", A[0][0], A[0][1], A[1][0], A[1][1]);
+    myPrintf("Matrix B:\r\n%d %d\r\n%d %d\r\n", B[0][0], B[0][1], B[1][0], B[1][1]);
+    myPrintf("Matrix C (A*B):\r\n%d %d\r\n%d %d\r\n", C[0][0], C[0][1], C[1][0], C[1][1]);
+
+    while (1);
+}*/
+//task5 #########################################################################################################
+//###################################################################################################################################
+
+
+
+
+int main(void) {
+    HAL_Init();
+    SystemClock_Config();
+    MX_GPIO_Init();
+    MX_USART2_UART_Init();
+
+    int num, sum, temp, digit;
+
+    myPrintf("Armstrong Numbers between 100 and 999:\r\n");
+
+    for (num = 100; num <= 999; num++) {
+        sum = 0;
+        temp = num;
+        while (temp > 0) {
+            digit = temp % 10;
+            sum += digit * digit * digit;
+            temp /= 10;
+        }
+        if (sum == num) {
+            myPrintf("%d\r\n", num);
+        }
+    }
+
+    while (1);
 }
 
-void myPrintf(const char *fmt, ...) {
-    char buffer[128];
-    va_list args;
-    va_start(args, fmt);
-    vsnprintf(buffer, sizeof(buffer), fmt, args);
-    va_end(args);
-    HAL_UART_Transmit(&huart2, (uint8_t*)buffer, strlen(buffer), HAL_MAX_DELAY);
-}
 /**
   * @brief System Clock Configuration
   * @retval None
