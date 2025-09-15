@@ -282,35 +282,39 @@ int main(void)
     MX_GPIO_Init();
     MX_USART1_UART_Init();
 
+    // Initialize previous states (assuming buttons not pressed at start)
+    GPIO_PinState prev_pa0_state = HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0);
+    GPIO_PinState prev_pa7_state = HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_7);
+
+    uint8_t counter = 0;
     display_number(counter);
 
     while (1)
     {
         GPIO_PinState pa0_state = HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0);
-        GPIO_PinState pb5_state = HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_5);
+        GPIO_PinState pa7_state = HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_7);
 
-        // Increment on PA0 rising edge
+        // Increment on PA0 rising edge (LOW to HIGH)
         if (pa0_state == GPIO_PIN_SET && prev_pa0_state == GPIO_PIN_RESET)
         {
             counter = (counter + 1) % 16;
             display_number(counter);
         }
 
-        // Decrement on PB5 rising edge
-        if (pb5_state == GPIO_PIN_SET && prev_pb5_state == GPIO_PIN_RESET)
+        // Decrement on PA7 falling edge (HIGH to LOW)
+        if (pa7_state == GPIO_PIN_RESET && prev_pa7_state == GPIO_PIN_SET)
         {
             counter = (counter == 0) ? 15 : counter - 1;
             display_number(counter);
         }
 
-        // Save states for edge detection
+        // Update previous states
         prev_pa0_state = pa0_state;
-        prev_pb5_state = pb5_state;
+        prev_pa7_state = pa7_state;
 
-        HAL_Delay(50); // Debounce delay
+        HAL_Delay(50);  // debounce delay
     }
 }
-
 
 void SystemClock_Config(void)
 {
@@ -433,42 +437,35 @@ static void MX_GPIO_Init(void)
 
     /* GPIO Ports Clock Enable */
     __HAL_RCC_GPIOA_CLK_ENABLE();
-    __HAL_RCC_GPIOB_CLK_ENABLE();  // Enable GPIOB clock
+    __HAL_RCC_GPIOB_CLK_ENABLE();
 
-    /* Configure GPIO pin PB0 for 7-segment display (output) */
+    /* Configure PB0 for 7-segment segment A (output) */
     GPIO_InitStruct.Pin = GPIO_PIN_0;
     GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
     GPIO_InitStruct.Pull = GPIO_NOPULL;
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
     HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
-    /* Configure GPIO pins PA1 to PA6 for 7-segment display (outputs) */
+    /* Configure PA1 to PA6 for 7-segment segments B to G (outputs) */
     GPIO_InitStruct.Pin = GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_3 |
                           GPIO_PIN_4 | GPIO_PIN_5 | GPIO_PIN_6;
     HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
-    /* Configure PA0 as input with pull-down (free pin to avoid floating) */
+    /* Configure PA0 as input with pull-down for USER increment button */
     GPIO_InitStruct.Pin = GPIO_PIN_0;
     GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
     GPIO_InitStruct.Pull = GPIO_PULLDOWN;
     HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
-    /* Configure PA7 as input with pull-up (decrement button input) */
+    /* Configure PB5 as input with pull-down for external decrement button */
     GPIO_InitStruct.Pin = GPIO_PIN_7;
     GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-    GPIO_InitStruct.Pull = GPIO_PULLUP;
-    HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-
-    /* Configure PA8 as input with pull-up (increment button input) */
-    GPIO_InitStruct.Pin = GPIO_PIN_8;
-    GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-    GPIO_InitStruct.Pull = GPIO_PULLUP;
+    GPIO_InitStruct.Pull = GPIO_PULLUP;  
     HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
     /* Initialize 7-segment pins to LOW */
     HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0, GPIO_PIN_RESET);
-    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_3 |
-                              GPIO_PIN_4 | GPIO_PIN_5 | GPIO_PIN_6, GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_3 |GPIO_PIN_4 | GPIO_PIN_5 | GPIO_PIN_6, GPIO_PIN_RESET);
 }
 
 /**
