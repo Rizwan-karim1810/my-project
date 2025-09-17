@@ -18,6 +18,9 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+uint16_t countA = 0;
+uint16_t countB = 0;
+uint16_t countC = 0;
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -107,12 +110,34 @@ HAL_TIM_Base_Start_IT (& htim2 );
   }
   /* USER CODE END 3 */
 }
-void HAL_TIM_PeriodElapsedCallback ( TIM_HandleTypeDef *htim) {
-if (htim -> Instance == TIM2) {
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+  if (htim->Instance == TIM2)
+  {
+    countA++;
+    countB++;
+    countC++;
 
-HAL_GPIO_TogglePin(GPIOE, GPIO_PIN_10);
+    if (countA >= 500) // 500ms = 500 x 1ms
+    {
+      HAL_GPIO_TogglePin(GPIOE, GPIO_PIN_10);
+      countA = 0;
+    }
+
+    if (countB >= 200)
+    {
+      HAL_GPIO_TogglePin(GPIOE, GPIO_PIN_9);
+      countB = 0;
+    }
+
+    if (countC >= 100)
+    {
+      HAL_GPIO_TogglePin(GPIOE, GPIO_PIN_8);
+      countC = 0;
+    }
+  }
 }
-}
+
 /**
   * @brief System Clock Configuration
   * @retval None
@@ -177,7 +202,7 @@ static void MX_TIM2_Init(void)
 
   /* USER CODE END TIM2_Init 1 */
   htim2.Instance = TIM2;
-  htim2.Init.Prescaler = 47999;
+  htim2.Init.Prescaler = 47;
   htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
   htim2.Init.Period = 999;
   htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
