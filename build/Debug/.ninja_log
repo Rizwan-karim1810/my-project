@@ -55,3 +55,5 @@
 11	395	1758087807468124173	cmake/stm32cubemx/CMakeFiles/STM32_Drivers.dir/__/__/Drivers/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_i2c.c.obj	7b5109b3515183dc
 2	414	1758087807487124117	cmake/stm32cubemx/CMakeFiles/STM32_Drivers.dir/__/__/Drivers/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_tim.c.obj	78b8e96af0a6739
 414	459	1758087807532123984	MCI-lab-4.elf	749fad24080a73fd
+1	79	1758092206891291099	CMakeFiles/MCI-lab-4.dir/Core/Src/main.c.obj	9779938b14537fca
+79	129	1758092206939291052	MCI-lab-4.elf	749fad24080a73fd
