@@ -1,0 +1,7 @@
+/home/administrator/Desktop/lab08/build/Debug/CMakeFiles/lab08.dir
+/home/administrator/Desktop/lab08/build/Debug/CMakeFiles/edit_cache.dir
+/home/administrator/Desktop/lab08/build/Debug/CMakeFiles/rebuild_cache.dir
+/home/administrator/Desktop/lab08/build/Debug/cmake/stm32cubemx/CMakeFiles/STM32_Drivers.dir
+/home/administrator/Desktop/lab08/build/Debug/cmake/stm32cubemx/CMakeFiles/USB_Device_Library.dir
+/home/administrator/Desktop/lab08/build/Debug/cmake/stm32cubemx/CMakeFiles/edit_cache.dir
+/home/administrator/Desktop/lab08/build/Debug/cmake/stm32cubemx/CMakeFiles/rebuild_cache.dir
