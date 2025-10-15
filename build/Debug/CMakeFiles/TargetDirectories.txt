@@ -1,0 +1,7 @@
+/home/administrator/Desktop/lab_06_haider/build/Debug/CMakeFiles/lab_06_haider.dir
+/home/administrator/Desktop/lab_06_haider/build/Debug/CMakeFiles/edit_cache.dir
+/home/administrator/Desktop/lab_06_haider/build/Debug/CMakeFiles/rebuild_cache.dir
+/home/administrator/Desktop/lab_06_haider/build/Debug/cmake/stm32cubemx/CMakeFiles/STM32_Drivers.dir
+/home/administrator/Desktop/lab_06_haider/build/Debug/cmake/stm32cubemx/CMakeFiles/USB_Device_Library.dir
+/home/administrator/Desktop/lab_06_haider/build/Debug/cmake/stm32cubemx/CMakeFiles/edit_cache.dir
+/home/administrator/Desktop/lab_06_haider/build/Debug/cmake/stm32cubemx/CMakeFiles/rebuild_cache.dir
