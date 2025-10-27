@@ -22,7 +22,6 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 /* USER CODE END Includes */
@@ -50,6 +49,26 @@ SPI_HandleTypeDef hspi1;
 UART_HandleTypeDef huart1;
 
 /* USER CODE BEGIN PV */
+#define GYRO_CS_PORT GPIOE
+#define GYRO_CS_PIN  CS_I2C_SPI_Pin
+#define GYRO_CTRL_REG1     0x20U
+#define GYRO_CTRL_REG4     0x23U
+#define GYRO_OUT_TEMP      0x26U
+#define GYRO_OUT_X_L       0x28U
+#define GYRO_OUT_X_H       0x29U
+#define GYRO_OUT_Y_L       0x2AU
+#define GYRO_OUT_Y_H       0x2BU
+#define GYRO_OUT_Z_L       0x2CU
+#define GYRO_OUT_Z_H       0x2DU
+#define GYRO_SPI_READ      0x80
+#define GYRO_SPI_AUTOINC   0x40
+#define GYRO_SENS_245DPS   0.00875f
+
+// ---- Temperature calibration ----
+#define CAL_ROOM_C 25   // <-- set this to your actual room temp (°C)
+
+static int8_t  g_t0 = 0;      // baseline raw temp at startup
+static int     g_temp_slope = -1; // default, will be set by WHO (LSB/°C)
 
 /* USER CODE END PV */
 
@@ -60,51 +79,90 @@ static void MX_SPI1_Init(void);
 static void MX_I2C2_Init(void);
 static void MX_USART1_UART_Init(void);
 /* USER CODE BEGIN PFP */
-uint8_t temp_cmd = 0xA6;   // Command to read temperature
-uint8_t temp_val = 0;
-volatile uint8_t spi_tx_done = 0;
-volatile uint8_t spi_rx_done = 0;
-void HAL_SPI_TxCpltCallback(SPI_HandleTypeDef *hspi)
-{
-    if (hspi->Instance == SPI1)
-    {
-        // After sending address, receive data
-        HAL_SPI_Receive_IT(&hspi1, &temp_val, 1);
-    }
-}
-/* USER CODE END 0 */
 
-/**
-  * @brief  The application entry point.
-  * @retval int
-  */
-
-#define CTRL_REG1     0x20
-#define CTRL_REG1_VAL 0b00001111   // PD=1, X/Y/Z enabled
-
-void gyro_init(void)
-{
-    uint8_t tx[2] = { CTRL_REG1, CTRL_REG1_VAL };
-
-    HAL_GPIO_WritePin(GPIOE, GPIO_PIN_3, GPIO_PIN_RESET);     // CS LOW
-    HAL_SPI_Transmit(&hspi1, tx, 2, HAL_MAX_DELAY);           // Send register + data
-    HAL_GPIO_WritePin(GPIOE, GPIO_PIN_3, GPIO_PIN_SET);       // CS HIGH
-}
-
-void print(const char *fmt, ...)
-{
-    char buffer[128];
-    va_list args;
-    va_start(args, fmt);
-    vsnprintf(buffer, sizeof(buffer), fmt, args);
-    va_end(args);
-    HAL_UART_Transmit(&huart1, (uint8_t *)buffer, strlen(buffer), HAL_MAX_DELAY);
-}
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+static uint8_t  txb[8], rxb[8];
+/* USER CODE BEGIN PFP */
+static void gyro_write_reg(uint8_t reg, uint8_t val);
+static void gyro_read_regs(uint8_t start_reg, uint8_t *dst, uint16_t len);
+static void gyro_init(void);
+/* USER CODE END PFP */
 
+/* Private user code ---------------------------------------------------------*/
+/* USER CODE BEGIN 0 */
+// Calibrate temp at startup: pick slope from WHO and average raw baseline
+
+static uint8_t gyro_read_u8(uint8_t reg)
+{
+  uint8_t cmd = reg | 0x80; // read
+  uint8_t val = 0;
+  HAL_GPIO_WritePin(GYRO_CS_PORT, GYRO_CS_PIN, GPIO_PIN_RESET);
+  HAL_SPI_Transmit(&hspi1, &cmd, 1, HAL_MAX_DELAY);
+  HAL_SPI_Receive(&hspi1, &val, 1, HAL_MAX_DELAY);
+  HAL_GPIO_WritePin(GYRO_CS_PORT, GYRO_CS_PIN, GPIO_PIN_SET);
+  return val;
+}
+
+static void gyro_temp_calibrate(void)
+{
+  uint8_t who = gyro_read_u8(0x0F); // WHO_AM_I
+
+  // L3GD20 / L3GD20H -> 0xD4 or 0xD7  => +1 LSB/°C
+  // I3G4250D         -> 0xD3          => -1 LSB/°C
+  if (who == 0xD4 || who == 0xD7) g_temp_slope = +1;
+  else                            g_temp_slope = -1;
+
+  int32_t acc = 0;
+  for (int i = 0; i < 32; i++) {
+    acc += (int8_t)gyro_read_u8(GYRO_OUT_TEMP);
+    HAL_Delay(5);
+  }
+  g_t0 = (int8_t)(acc / 32);
+
+  // Optional banner (comment out if you don’t want prints here)
+  char msg[80];
+  int n = snprintf(msg, sizeof(msg), "WHO=0x%02X, t0=%d, slope=%d\r\n",
+                   who, (int)g_t0, g_temp_slope);
+  HAL_UART_Transmit(&huart1, (uint8_t*)msg, (uint16_t)n, HAL_MAX_DELAY);
+}
+
+static void gyro_write_reg(uint8_t reg, uint8_t val)
+{
+  HAL_GPIO_WritePin(GYRO_CS_PORT, GYRO_CS_PIN, GPIO_PIN_RESET); // CS LOW
+  txb[0] = reg & 0x7FU;  // write, no auto-inc
+  txb[1] = val;
+  HAL_SPI_Transmit(&hspi1, txb, 2, HAL_MAX_DELAY);
+  HAL_GPIO_WritePin(GYRO_CS_PORT, GYRO_CS_PIN, GPIO_PIN_SET);   // CS HIGH
+  HAL_Delay(1);
+}
+
+static void gyro_read_regs(uint8_t start_reg, uint8_t *dst, uint16_t len)
+{
+  uint8_t cmd = start_reg | GYRO_SPI_READ | (len > 1 ? GYRO_SPI_AUTOINC : 0);
+  HAL_GPIO_WritePin(GYRO_CS_PORT, GYRO_CS_PIN, GPIO_PIN_RESET); // CS LOW
+  HAL_SPI_Transmit(&hspi1, &cmd, 1, HAL_MAX_DELAY);
+  HAL_SPI_Receive(&hspi1, dst, len, HAL_MAX_DELAY);
+  HAL_GPIO_WritePin(GYRO_CS_PORT, GYRO_CS_PIN, GPIO_PIN_SET);   // CS HIGH
+}
+
+static void gyro_init(void)
+{
+  // CTRL_REG1: PD=1 (power on), XYZ enable, ODR default
+  // 0b0000 1111 = 0x0F
+  gyro_write_reg(GYRO_CTRL_REG1, 0x0F);
+
+  // Optional: CTRL_REG4 for full-scale. Leave default (±245 dps) per lab.
+  // Example if you want to set FS=±245 dps explicitly: 0x00
+  // gyro_write_reg(GYRO_CTRL_REG4, 0x00);
+
+  HAL_Delay(10);
+}
+/* USER CODE END 0 */
+#define GYRO_CS_PORT GPIOE
+#define GYRO_CS_PIN  CS_I2C_SPI_Pin
 /* USER CODE END 0 */
 
 /**
@@ -136,27 +194,62 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  HAL_GPIO_WritePin(GYRO_CS_PORT, GYRO_CS_PIN, GPIO_PIN_SET); // idle HIGH
   MX_SPI1_Init();
   MX_USB_DEVICE_Init();
   MX_I2C2_Init();
   MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
-gyro_init();
+
   /* USER CODE END 2 */
- uint8_t temp_cmd = 0xA6;  // 0x26 | 0x80 -> read TEMP register
- uint8_t temp_val = 0;
 
-while (1)
-{
-    HAL_GPIO_WritePin(GPIOE, GPIO_PIN_3, GPIO_PIN_RESET);   // CS LOW
-    HAL_SPI_Transmit(&hspi1, &temp_cmd, 1, HAL_MAX_DELAY);
-    HAL_SPI_Receive(&hspi1, &temp_val, 1, HAL_MAX_DELAY);
-    HAL_GPIO_WritePin(GPIOE, GPIO_PIN_3, GPIO_PIN_SET);     // CS HIGH
+  /* Infinite loop */
+  /* USER CODE BEGIN WHILE */
+  gyro_init();
+  // After: MX_GPIO_Init(); MX_SPI1_Init(); MX_USART1_UART_Init(); gyro_init();
+gyro_temp_calibrate();
 
-    int8_t signed_temp = (int8_t)temp_val;
-    print("%d\r\n", signed_temp);
-    HAL_Delay(200);
-}
+
+  uint8_t who = gyro_read_u8(0x0F);
+  uint8_t c1  = gyro_read_u8(0x20);
+  char b[64];
+  int m = snprintf(b, sizeof(b), "WHO=0x%02X, CTRL1=0x%02X\r\n", who, c1);
+  HAL_UART_Transmit(&huart1, (uint8_t*)b, (uint16_t)m, HAL_MAX_DELAY);
+
+  // ---- main loop ----
+  while (1)
+  {
+    // --- Temperature (calibrated to real °C) ---
+int8_t t_raw = 0;
+gyro_read_regs(GYRO_OUT_TEMP, (uint8_t*)&t_raw, 1);
+int temp_c = CAL_ROOM_C + g_temp_slope * ((int)t_raw - (int)g_t0);
+    // alt for L3GD20/H: int temp_c = (int)t_raw;
+
+    // XYZ
+    uint8_t raw[6];
+    gyro_read_regs(GYRO_OUT_X_L, raw, 6);
+    int16_t x_raw = (int16_t)((((uint16_t)raw[1]) << 8) | raw[0]);
+    int16_t y_raw = (int16_t)((((uint16_t)raw[3]) << 8) | raw[2]);
+    int16_t z_raw = (int16_t)((((uint16_t)raw[5]) << 8) | raw[4]);
+
+    // dps -> fixed-point ×100 for UART
+    float x_dps = x_raw * GYRO_SENS_245DPS;
+    float y_dps = y_raw * GYRO_SENS_245DPS;
+    float z_dps = z_raw * GYRO_SENS_245DPS;
+
+    int xi = (int)(x_dps * 100.0f);
+    int yi = (int)(y_dps * 100.0f);
+    int zi = (int)(z_dps * 100.0f);
+
+    char line[96];
+    int n = snprintf(line, sizeof(line), "%d, %d, %d, %d\r\n",
+                 temp_c, xi, yi, zi);
+    if (n > 0) {
+      HAL_UART_Transmit(&huart1, (uint8_t*)line, (uint16_t)n, HAL_MAX_DELAY);
+    }
+
+    HAL_Delay(100);
+  }
   /* USER CODE END 3 */
 }
 
