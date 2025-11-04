@@ -19,13 +19,12 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "usb_device.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "heap_driver.h"
+#include <string.h>
+#include <stdio.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -49,14 +48,6 @@ I2C_HandleTypeDef hi2c1;
 SPI_HandleTypeDef hspi1;
 
 UART_HandleTypeDef huart1;
-/* USER CODE BEGIN 0 */
-
-
-void send_uart(const char *msg)
-{
-  HAL_UART_Transmit(&huart1, (uint8_t *)msg, strlen(msg), HAL_MAX_DELAY);
-}
-/* USER CODE END 0 */
 
 /* USER CODE BEGIN PV */
 
@@ -74,6 +65,9 @@ static void MX_USART1_UART_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+void print_uart(const char* msg) {
+  HAL_UART_Transmit(&huart1, (uint8_t*)msg, strlen(msg), HAL_MAX_DELAY);
+}
 
 /* USER CODE END 0 */
 
@@ -85,7 +79,6 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
- 
 
   /* USER CODE END 1 */
 
@@ -112,59 +105,51 @@ int main(void)
   MX_USART1_UART_Init();
   MX_USB_DEVICE_Init();
   /* USER CODE BEGIN 2 */
-  #define n 10  // number of integers to allocate
+  
+  // Print a message over UART to indicate the start of the test.
+  print_uart("=== Custom Heap Driver (Direct SRAM) ===\r\n");
 
-send_uart("=== Dynamic Memory Allocation Demo ===\r\n");
+  // Initialize the custom heap allocator.
+  // This function sets up internal memory structures (e.g., the block_map array)
+  // so that all heap memory is marked as free.
+  // It MUST be called before using heap_alloc or heap_free.
+  heap_init();
 
-/* Step (b): malloc() allocation */
-int *arr_malloc = (int *)malloc(n * sizeof(int));
-if (arr_malloc == NULL)
-{
-  send_uart("malloc() failed!\r\n");
-  Error_Handler();
-}
+  // Allocate 32 bytes from the heap.
+  // heap_alloc returns a pointer to a memory region in SRAM that is at least 32 bytes long.
+  // We cast the void* return type to char* so we can use string functions like strcpy.
+  char* block1 = (char*)heap_alloc(32);
 
-/* Initialize malloc array */
-for (int i = 0; i < n; i++)
-  arr_malloc[i] = i * 2;
+  // Allocate 48 bytes from the heap.
+  char* block2 = (char*)heap_alloc(48);
 
-/* Step (c): calloc() allocation */
-int *arr_calloc = (int *)calloc(n, sizeof(int));
-if (arr_calloc == NULL)
-{
-  send_uart("calloc() failed!\r\n");
-  free(arr_malloc);
-  Error_Handler();
-}
+  // Check if both allocations were successful (i.e., the returned pointers are not NULL).
+  if (block1 && block2) {
+      // If successful, store strings into the allocated memory regions.
+      // Since the memory comes from our own heap allocator, we assume it behaves like malloc.
+      strcpy(block1, "Data in Block 1");    // Copy string into the memory allocated in block1
+      strcpy(block2, "Text from Block 2");  // Copy string into the memory allocated in block2
 
-/* Initialize calloc array */
-for (int i = 0; i < n; i++)
-  arr_calloc[i] = i + 1;
+      // Print the contents of both blocks over UART.
+      // This confirms that memory was correctly allocated and can be accessed.
+      print_uart(block1); 
+      print_uart("\r\n");
+      print_uart(block2); 
+      print_uart("\r\n");
 
-/* Step (d): Print both arrays */
-char buf[100];
-send_uart("\r\nArray allocated with malloc():\r\n");
-for (int i = 0; i < n; i++)
-{
-  sprintf(buf, "Index %d: %d\r\n", i, arr_malloc[i]);
-  send_uart(buf);
-}
+  } else {
+      // If either allocation failed (due to insufficient memory or a bug), print an error message.
+      print_uart("Allocation failed.\r\n");
+  }
 
-send_uart("\r\nArray allocated with calloc():\r\n");
-for (int i = 0; i < n; i++)
-{
-  sprintf(buf, "Index %d: %d\r\n", i, arr_calloc[i]);
-  send_uart(buf);
-}
+  // Free the memory blocks that were previously allocated.
+  // This makes them available again for future calls to heap_alloc.
+  // It's important to always free memory when you're done using it to avoid memory leaks.
+  heap_free(block1);
+  heap_free(block2);
 
-/* Step (e) and (f): free memory and clear pointers */
-free(arr_malloc);
-free(arr_calloc);
-arr_malloc = NULL;
-arr_calloc = NULL;
-
-/* Step (g): Confirmation */
-send_uart("\r\nMemory successfully freed and pointers cleared!\r\n");
+  // Print a confirmation that memory has been freed.
+  print_uart("Blocks freed.\r\n");
 
   /* USER CODE END 2 */
 
@@ -173,10 +158,6 @@ send_uart("\r\nMemory successfully freed and pointers cleared!\r\n");
   while (1)
   {
     /* USER CODE END WHILE */
-    while (1)
-{
-  HAL_Delay(1000);
-}
 
     /* USER CODE BEGIN 3 */
   }
@@ -428,7 +409,8 @@ void Error_Handler(void)
   }
   /* USER CODE END Error_Handler_Debug */
 }
-#ifdef USE_FULL_ASSERT
+
+#ifdef  USE_FULL_ASSERT
 /**
   * @brief  Reports the name of the source file and the source line number
   *         where the assert_param error has occurred.
